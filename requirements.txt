@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+python-multipart
+pypdf
+scikit-learn
+numpy
+sentence-transformers
+# optional: anthropic (LLM answers), pytest, httpx (tests)

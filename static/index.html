@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document Query Assistant</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#222}
+h1{font-size:1.4rem}section{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}
+button{padding:.5rem 1rem;border:0;border-radius:6px;background:#2f5bea;color:#fff;cursor:pointer}
+input[type=text]{width:70%;padding:.5rem}.src{background:#f6f6f6;padding:.5rem;border-radius:6px;margin:.4rem 0;font-size:.9rem}
+.muted{color:#666;font-size:.85rem}
+</style></head><body>
+<h1>Document Query Assistant</h1>
+<section><b>1. Upload and process</b><br><br>
+<input type="file" id="file" accept=".pdf,.txt,.md"> <button onclick="upload()">Upload &amp; process</button>
+<div id="docs" class="muted"></div></section>
+<section><b>2. Ask a question</b><br><br>
+<input type="text" id="q" placeholder="e.g. How many days of sick leave do employees get?">
+<button onclick="ask()">Ask</button><div id="out"></div></section>
+<script>
+async function upload(){
+  const f=document.getElementById('file').files[0]; if(!f) return;
+  const fd=new FormData(); fd.append('file',f);
+  const up=await (await fetch('/documents',{method:'POST',body:fd})).json();
+  if(!up.doc_id){alert(up.detail||'Upload failed');return}
+  const pr=await fetch('/documents/'+up.doc_id+'/process',{method:'POST'});
+  if(!pr.ok){alert((await pr.json()).detail);}
+  listDocs();
+}
+async function listDocs(){
+  const d=await (await fetch('/documents')).json();
+  document.getElementById('docs').innerHTML='<br>'+d.map(x=>x.filename+' - '+x.status+' ('+x.n_chunks+' chunks)').join('<br>');
+}
+async function ask(){
+  const question=document.getElementById('q').value;
+  const r=await fetch('/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,top_k:3})});
+  const d=await r.json(); const out=document.getElementById('out');
+  if(!r.ok){out.textContent='Error: '+JSON.stringify(d.detail);return}
+  const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  out.innerHTML='<p><b>Answer</b> <span class="muted">('+d.mode+')</span><br>'+esc(d.answer)+'</p>'+
+    d.sources.map(s=>'<div class="src"><b>'+esc(s.filename)+'</b> chunk '+s.chunk+' - score '+s.score+'<br>'+esc(s.text)+'</div>').join('');
+}
+listDocs();
+</script></body></html>
